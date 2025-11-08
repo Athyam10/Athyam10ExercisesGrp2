@@ -1,40 +1,51 @@
 import json
 
 from PyQt6 import uic
-from PyQt6.QtCore import QAbstractListModel, Qt
+from PyQt6.QtCore import QAbstractTableModel, Qt, QDate
 from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QApplication, QMainWindow
+from PyQt6.QtWidgets import QApplication, QMainWindow, QHeaderView
 
 MainWindowUI, _ = uic.loadUiType("mainwindow.ui")
 
-class TodoModel(QAbstractListModel):
+class TodoModel(QAbstractTableModel):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.todos = self._load()
-        self.tick = QImage("tick.png")
+        self.headers = ["S.No", "Task", "Due Date"]
 
     def _load(self):
         try:
             with open("data.db", mode="r", encoding="utf-8") as todo_db:
-                return json.load(todo_db)
+                todos = json.load(todo_db)
+                # Convert older format if needed
+                return [(item[1], item[2] if len(item) > 2 else "") for item in todos]
         except FileNotFoundError:
             return []
 
     def data(self, index, role):
         if role == Qt.ItemDataRole.DisplayRole:
-            _, text = self.todos[index.row()]
-            return text
-
-        if role == Qt.ItemDataRole.DecorationRole:
-            status, _ = self.todos[index.row()]
-            if status:
-                return self.tick
+            text, date = self.todos[index.row()]
+            column = index.column()
+            if column == 0:  # Serial number column
+                return str(index.row() + 1)
+            elif column == 1:  # Task column
+                return text
+            elif column == 2:  # Due Date column
+                return date
 
     def rowCount(self, index):
         return len(self.todos)
 
-    def add(self, todo_text):
-        self.todos.append((False, todo_text))
+    def columnCount(self, index):
+        return len(self.headers)
+
+    def headerData(self, section, orientation, role):
+        if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
+            return self.headers[section]
+        return None
+
+    def add(self, todo_text, due_date):
+        self.todos.append((todo_text, due_date))
         self._save()
 
     def _save(self):
@@ -49,13 +60,6 @@ class TodoModel(QAbstractListModel):
             return
         self._save()
 
-    def complete(self, index):
-        try:
-            self.todos[index] = (True, self.todos[index][1])
-        except IndexError:
-            return
-        self._save()
-
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -63,6 +67,17 @@ class MainWindow(QMainWindow):
         self.ui.setupUi(self)
         self.model = TodoModel()
         self.ui.todoView.setModel(self.model)
+        # Set up the date edit
+        self.ui.dueDateEdit.setDate(QDate.currentDate())
+        self.ui.dueDateEdit.setDisplayFormat("yyyy-MM-dd")
+        self.ui.dueDateEdit.setCalendarPopup(True)
+        # Adjust column widths
+        header = self.ui.todoView.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setMinimumSectionSize(50)
+        header.resizeSection(0, 50)
         # Connect buttons to their respective methods
         self.ui.addButton.pressed.connect(self.add)
         self.ui.deleteButton.pressed.connect(self.delete)
@@ -70,7 +85,8 @@ class MainWindow(QMainWindow):
 
     def add(self):
         if text := self.ui.todoEdit.text():
-            self.model.add(text)
+            due_date = self.ui.dueDateEdit.date().toString("yyyy-MM-dd")
+            self.model.add(text, due_date)
             self.ui.todoEdit.clear()
 
     def delete(self):

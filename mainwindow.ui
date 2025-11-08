@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>400</width>
+    <width>600</width>
     <height>500</height>
    </rect>
   </property>
@@ -16,9 +16,12 @@
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="verticalLayout">
     <item>
-     <widget class="QListView" name="todoView">
+     <widget class="QTableView" name="todoView">
       <property name="selectionMode">
        <enum>QAbstractItemView::SingleSelection</enum>
+      </property>
+      <property name="selectionBehavior">
+       <enum>QAbstractItemView::SelectRows</enum>
       </property>
      </widget>
     </item>
@@ -28,6 +31,13 @@
        <widget class="QLineEdit" name="todoEdit">
         <property name="placeholderText">
          <string>Enter a new todo...</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QDateEdit" name="dueDateEdit">
+        <property name="calendarPopup">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
