@@ -17,8 +17,33 @@ class TodoModel(QAbstractTableModel):
         try:
             with open("data.db", mode="r", encoding="utf-8") as todo_db:
                 todos = json.load(todo_db)
-                # Convert older format if needed
-                return [(item[1], item[2] if len(item) > 2 else "") for item in todos]
+                normalized = []
+                for item in todos:
+                    # item may be a list/tuple in one of several shapes:
+                    #  - [text, date]
+                    #  - [status, text, date]
+                    #  - (text, date)
+                    if not (isinstance(item, list) or isinstance(item, tuple)):
+                        continue
+                    if len(item) == 2:
+                        # common current format: [text, date]
+                        text = item[0]
+                        date = item[1]
+                    elif len(item) >= 3:
+                        # could be [status, text, date] or other variants
+                        if isinstance(item[0], bool) and isinstance(item[1], str):
+                            # [status, text, date]
+                            text = item[1]
+                            date = item[2] if len(item) > 2 else ""
+                        else:
+                            # fallback: take first two elements as text/date
+                            text = item[0]
+                            date = item[1] if len(item) > 1 else ""
+                    else:
+                        # empty or unexpected shape
+                        continue
+                    normalized.append((text, date))
+                return normalized
         except FileNotFoundError:
             return []
 
@@ -59,6 +84,14 @@ class TodoModel(QAbstractTableModel):
         except IndexError:
             return
         self._save()
+
+    def complete(self, index):
+        # kept for compatibility with MainWindow; this app uses S.No instead of status
+        # no-op to avoid crashes when UI still calls complete
+        try:
+            _ = self.todos[index]
+        except Exception:
+            return
 
 class MainWindow(QMainWindow):
     def __init__(self):
