@@ -44,7 +44,8 @@ class TodoModel(QAbstractTableModel):
                         continue
                     normalized.append((text, date))
                 return normalized
-        except FileNotFoundError:
+        except (FileNotFoundError, json.JSONDecodeError):
+            # File missing or contains merge-conflict/invalid JSON — treat as empty list
             return []
 
     def data(self, index, role):
